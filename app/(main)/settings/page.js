@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { listMailboxes, mailboxLimitFor } from "@/lib/mailboxes";
-import { saveMailboxAction, deleteMailboxAction, regenerateLinkKeyAction } from "@/lib/actions";
+import { saveMailboxAction, deleteMailboxAction, regenerateLinkKeyAction, saveApiWindowAction, issueApiKeyAction, revokeApiKeyAction } from "@/lib/actions";
 import { ensureLinkKey } from "@/lib/link";
+import { listApiKeys, apiEnabledFor } from "@/lib/apikeys";
 
 export const dynamic = "force-dynamic";
 
@@ -79,6 +80,9 @@ export default async function SettingsPage({ searchParams }) {
   const boxes = await listMailboxes(user.accountId);
   const limit = await mailboxLimitFor(user.accountId);
   const linkKey = await ensureLinkKey(user.accountId);
+  const apiKeys = await listApiKeys(user.accountId);
+  const apiEnabled = await apiEnabledFor(user.accountId);
+  const manualUrl = `${process.env.APP_BASE_URL || "https://admin-mail-green.vercel.app"}/ai-manual`;
   return (
     <div>
       <h1 className="text-lg font-bold">アドレス設定（{boxes.length}/{limit}）</h1>
@@ -94,6 +98,70 @@ export default async function SettingsPage({ searchParams }) {
           </form>
         </div>
         <p className="mt-1 text-xs text-slate-400">再発行すると、以前のキーは使えなくなります。</p>
+      </div>
+      <div id="ai-dx" className="mt-4 rounded-xl bg-white p-5 shadow">
+        <h2 className="font-bold">AI-DXシステム（AI窓口）</h2>
+        <p className="mt-1 text-sm text-slate-500">発行したAPIキーを渡したAIが、このアカウントの受信メールを読んだり、メールを送ったりできるようになります。キーはこのアカウント専用で、上の連動キーとは別物です。削除や移動の操作は窓口にありません（読み取りと送信だけです）。</p>
+        <form action={saveApiWindowAction} className="mt-3 flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="api_enabled" defaultChecked={apiEnabled} className="h-4 w-4" />
+            AI窓口をオンにする
+          </label>
+          <button className="rounded border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">保存</button>
+          <span className="text-xs text-slate-400">現在: {apiEnabled ? "オン" : "オフ"}（オフの間は、発行済みのキーも使えません）</span>
+        </form>
+        {sp?.issued_key && (
+          <div className="mt-3 rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            <p className="font-medium">APIキー「{sp.issued_name}」を発行しました。このキーは一度だけ表示されます。</p>
+            <p className="mt-1 break-all font-mono">{sp.issued_key}</p>
+          </div>
+        )}
+        <form action={issueApiKeyAction} className="mt-3 flex flex-wrap items-end gap-2">
+          <div>
+            <label className={labelCls}>キーの名前</label>
+            <input name="name" placeholder="例: 自分のAI" className={inputCls} />
+          </div>
+          <div>
+            <label className={labelCls}>権限</label>
+            <select name="scopes" className={inputCls} defaultValue="read">
+              <option value="read">読み取りのみ</option>
+              <option value="write">読み取り＋送信</option>
+            </select>
+          </div>
+          <button className="rounded bg-slate-800 px-4 py-1.5 text-sm font-medium text-white hover:bg-slate-700">APIキーを発行する</button>
+        </form>
+        {apiKeys.length > 0 && (
+          <table className="mt-4 w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs text-slate-400">
+                <th className="py-1 pr-2">名前</th><th className="pr-2">キー</th><th className="pr-2">権限</th><th className="pr-2">状態</th><th className="pr-2">最終利用</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {apiKeys.map((k) => (
+                <tr key={k.id} className="border-t border-slate-100">
+                  <td className="py-1.5 pr-2">{k.name}</td>
+                  <td className="pr-2 font-mono text-xs">{k.prefix}…</td>
+                  <td className="pr-2">{k.scopes.includes("write") ? "読み取り＋送信" : "読み取りのみ"}</td>
+                  <td className="pr-2">{k.status === "active" ? "有効" : "失効"}</td>
+                  <td className="pr-2 text-xs text-slate-400">{k.last_used_at ? new Date(k.last_used_at).toLocaleString("ja-JP") : "—"}</td>
+                  <td>
+                    {k.status === "active" && (
+                      <form action={revokeApiKeyAction}>
+                        <input type="hidden" name="id" value={k.id} />
+                        <button className="text-sm text-red-600 hover:underline">失効</button>
+                      </form>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <p className="mt-3 text-sm text-slate-500">
+          AIへの渡し方: 発行したキーと、取扱説明のURLを一緒に渡してください。<br />
+          取扱説明: <span className="font-mono text-xs">{manualUrl}</span>（このURLは、ここでのみ案内しています）
+        </p>
       </div>
       {sp?.done && <p className="mt-3 rounded bg-emerald-50 px-3 py-2 text-sm text-emerald-700">保存しました</p>}
       {sp?.error && <p className="mt-3 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{sp.error}</p>}

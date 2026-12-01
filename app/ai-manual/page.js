@@ -1,0 +1,121 @@
+// AI-DXシステム取扱説明（AI向け）。公開ページには載せず、設定画面でのみ
+// URLを案内する（検索エンジンにも載せない）。導入した人と、その人のAIだけが使う。
+export const metadata = {
+  title: "AI-DXシステム取扱説明｜HTMLメール",
+  robots: { index: false, follow: false },
+};
+
+const BASE = "https://admin-mail-green.vercel.app";
+
+const h2 = "mt-8 text-base font-bold border-b border-slate-200 pb-1";
+const h3 = "mt-5 text-sm font-bold";
+const p = "mt-2 text-sm leading-relaxed text-slate-600";
+const code = "rounded bg-slate-100 px-1 py-0.5 font-mono text-xs";
+const pre = "mt-2 overflow-x-auto rounded bg-slate-800 p-3 font-mono text-xs leading-relaxed text-slate-100";
+const th = "border border-slate-200 bg-slate-50 px-2 py-1 text-left text-xs";
+const td = "border border-slate-200 px-2 py-1 text-xs align-top";
+
+export default function AiManualPage() {
+  return (
+    <main className="mx-auto max-w-3xl px-5 py-10">
+      <p className="text-xs font-bold tracking-widest text-slate-400">AI-DXシステム・AI向けファイル</p>
+      <h1 className="mt-2 text-2xl font-bold">HTMLメール AI-DXシステム 取扱説明ファイル（AI向け）</h1>
+      <p className={p}>
+        このファイルは「HTMLメール」のAI窓口（AI-DXシステム）の取扱説明です。これを読んだAIは、利用者から渡されたAPIキーを使って、
+        その人の会社のメール（受信メールの読み取りと、メール送信）を手伝ってください。キーは利用者の設定画面「AI-DXシステム」で発行された、
+        そのアカウント専用のものです。
+      </p>
+
+      <h2 className={h2}>接続方法</h2>
+      <p className={p}>
+        ベースURL: <span className={code}>{BASE}</span>。すべてのリクエストにヘッダー
+        <span className={code}>Authorization: Bearer &lt;APIキー&gt;</span> を付けてください。
+        まず <span className={code}>GET /api/v1/ping</span> で接続を確認してください（アカウント名と権限が返ります）。
+      </p>
+      <pre className={pre}>{`curl ${BASE}/api/v1/ping -H "Authorization: Bearer hmk_..."`}</pre>
+      <p className={p}>
+        キーには権限が2種類あります。「読み取りのみ」のキーでは送信できません。権限が足りない場合は 403 が返ります。
+        窓口自体がオフのときも 403（api_disabled）です。その場合は、利用者に設定画面でオンにしてもらってください。
+      </p>
+
+      <h2 className={h2}>エンドポイント</h2>
+      <table className="mt-3 w-full border-collapse">
+        <thead>
+          <tr><th className={th}>メソッド・パス</th><th className={th}>内容</th><th className={th}>権限</th></tr>
+        </thead>
+        <tbody>
+          <tr><td className={td}><span className={code}>GET /api/v1/ping</span></td><td className={td}>接続確認。アカウント名とキーの権限を返す</td><td className={td}>—</td></tr>
+          <tr><td className={td}><span className={code}>GET /api/v1/mailboxes</span></td><td className={td}>このアカウントのアドレス一覧</td><td className={td}>読み取り</td></tr>
+          <tr><td className={td}><span className={code}>GET /api/v1/inbox</span></td><td className={td}>受信一覧（新しい順）。クエリ: mailbox_address（省略時は先頭のアドレス）、folder（inbox / spam / trash / flagged、既定 inbox）、limit（最大100、既定30）。各メールに uid・件名・差出人・日時・既読/旗の状態が入る</td><td className={td}>読み取り</td></tr>
+          <tr><td className={td}><span className={code}>GET /api/v1/inbox/:uid</span></td><td className={td}>メール1件の本文（text）と添付ファイル名の一覧。クエリ: mailbox_address、folder。<strong>開くと既読になります</strong></td><td className={td}>読み取り</td></tr>
+          <tr><td className={td}><span className={code}>GET /api/v1/templates</span></td><td className={td}>送信に使える様式（テンプレート）の一覧（id・名前・差出人アドレス）</td><td className={td}>読み取り</td></tr>
+          <tr><td className={td}><span className={code}>POST /api/v1/send</span></td><td className={td}>メール送信。JSON: to（必須）、subject（必須）、body（必須）、template_id（任意。省略時は先頭の様式）、mailbox_address（任意。省略時は様式の差出人に合うアドレス→先頭のアドレス）。送信履歴はHTMLメール側に残る</td><td className={td}>送信</td></tr>
+        </tbody>
+      </table>
+      <p className={p}>
+        受信メールは、読むたびに利用者のメールサーバーへ取りに行く方式です（こちらに本文は保存されていません）。
+        そのため一覧の取得には少し時間がかかることがあります。削除・移動・旗の付け外しは、この窓口ではできません。
+      </p>
+
+      <h2 className={h2}>作法（必ず守ってください）</h2>
+      <h3 className={h3}>1. 読むときは、一覧から当たりを付けて、必要なものだけ開く</h3>
+      <p className={p}>
+        まず mailboxes でアドレスを確認し、inbox の一覧（件名・差出人・日時）で目的のメールを探してください。
+        本文を開く（inbox/:uid）と、そのメールは既読になります。関係ないメールまで開かないでください。
+        読んだ内容は、要約や抜粋の形で利用者に伝えてください。
+      </p>
+      <h3 className={h3}>2. 送る前に、必ず内容を見せて確認を取る</h3>
+      <p className={p}>
+        送信は取り消せません。送る前に、宛先・件名・本文・使う様式を利用者に見せて「この内容で送ります」と確認を取り、
+        利用者が明示的に「送って」と言ったときだけ POST /api/v1/send を呼んでください。
+        頼まれていないメールを勝手に作って送ることは、絶対にしないでください。
+      </p>
+      <h3 className={h3}>3. 宛先は最後にもう一度読み返す</h3>
+      <p className={p}>
+        宛先の取り違えが一番大きな事故になります。似た名前・似たアドレスの相手がいる場合は、送信前に利用者に確認してください。
+        返信のときは、元のメールの差出人と件名（Re:）を元に組み立ててください。
+      </p>
+      <h3 className={h3}>4. 分からないことは、推測で進めず利用者に聞く</h3>
+      <p className={p}>
+        どのアドレス宛のメールか曖昧なとき、様式の選び方に迷うときは、勝手に決めずに利用者に聞いてください。
+        エラーが返ったら、その内容を利用者にそのまま伝えてください。
+      </p>
+
+      <h2 className={h2}>頼まれ方の例</h2>
+      <h3 className={h3}>型A: 問い合わせの確認</h3>
+      <p className={p}>
+        「info@〜に来た新しい問い合わせを見て」→ mailboxes でアドレスを確認 → inbox の一覧で未読・新しいものを確認 →
+        必要なものだけ本文を開き、要点をまとめて利用者に報告する。
+      </p>
+      <h3 className={h3}>型B: 返信の下書き→確認→送信</h3>
+      <p className={p}>
+        「このメールに、納期は来週になると返信して」→ 元メールを読む → 返信文の下書きを作って利用者に見せる →
+        訂正を受けたら直す → 「送って」と言われたら、様式を指定して送信する → 送信結果（差出人アドレスと様式名）を報告する。
+      </p>
+      <h3 className={h3}>型C: お知らせメールの送信</h3>
+      <p className={p}>
+        「このお知らせを○○さんに送って」→ templates で様式を確認 → 宛先・件名・本文を見せて確認 →
+        「送って」で送信する。
+      </p>
+
+      <h2 className={h2}>エラー</h2>
+      <table className="mt-3 w-full border-collapse">
+        <thead>
+          <tr><th className={th}>状態</th><th className={th}>意味と対処</th></tr>
+        </thead>
+        <tbody>
+          <tr><td className={td}>401 unauthorized</td><td className={td}>キーが無い、または正しくない。利用者にキーの確認を頼む</td></tr>
+          <tr><td className={td}>403 api_disabled</td><td className={td}>窓口がオフ。利用者に設定画面「AI-DXシステム」でオンにしてもらう</td></tr>
+          <tr><td className={td}>403 insufficient_scope</td><td className={td}>キーの権限が足りない（読み取りのみのキーで送信しようとした等）。利用者に権限のあるキーの発行を頼む</td></tr>
+          <tr><td className={td}>400 imap_not_configured / smtp_not_configured</td><td className={td}>そのアドレスの受信/送信サーバーが未設定。利用者にアドレス設定での登録を頼む</td></tr>
+          <tr><td className={td}>502 imap_error / send_failed</td><td className={td}>サーバー接続や送信に失敗。少し待って再試行し、直らなければ利用者に伝える</td></tr>
+          <tr><td className={td}>429 rate_limited</td><td className={td}>リクエストが多すぎる（120回/分）。少し待つ</td></tr>
+        </tbody>
+      </table>
+
+      <p className="mt-10 border-t border-slate-200 pt-3 text-xs text-slate-400">
+        HTMLメール AI-DXシステム取扱説明ファイル（AI向け）／Everyone's合同会社
+      </p>
+    </main>
+  );
+}

@@ -2,6 +2,7 @@ import { db, ensureReady } from "@/lib/db";
 import { accountByLinkKey, bearerKey } from "@/lib/link";
 import { listMailboxes } from "@/lib/mailboxes";
 import { sendMail, smtpConfigured } from "@/lib/mailer";
+import { parseAttachments } from "@/lib/attachments";
 
 // 見積・請求書システムからの連動送信。連動キーでアカウントを特定し、
 // そのアカウントの様式とアドレスで会社のメールとして送る。
@@ -21,6 +22,14 @@ export async function POST(request) {
   const body = String(payload.body || "");
   if (!to || !subject || !body) {
     return Response.json({ ok: false, error: "宛先・件名・本文が必要です" }, { status: 400 });
+  }
+
+  // 添付: 不正なものがあればここで 400 を返し、添付なしで送らない
+  let attachments = [];
+  try {
+    attachments = parseAttachments(payload.attachments);
+  } catch (e) {
+    return Response.json({ ok: false, error: e.message }, { status: 400 });
   }
 
   // 様式: 指定があればそれ、なければ「見積・請求書システム」様式、それもなければ先頭
@@ -56,14 +65,15 @@ export async function POST(request) {
   }
 
   try {
-    await sendMail({ template, to, subject, body, attachments: [], mailbox });
+    await sendMail({ template, to, subject, body, attachments, mailbox });
   } catch (e) {
     return Response.json({ ok: false, error: `送信に失敗しました: ${e.message}` }, { status: 502 });
   }
+  const attachmentNames = attachments.map((a) => a.filename).join(", ");
   await db().query(
     `INSERT INTO sent_emails (user_id, template_id, to_address, subject, body, attachment_names, batch_id, account_id, mailbox_id)
-     VALUES (NULL,$1,$2,$3,$4,'',NULL,$5,$6)`,
-    [template?.id || null, to, subject, body, account.id, mailbox.id]
+     VALUES (NULL,$1,$2,$3,$4,$7,NULL,$5,$6)`,
+    [template?.id || null, to, subject, body, account.id, mailbox.id, attachmentNames]
   );
   return Response.json({ ok: true, from: mailbox.address, template: template?.name || null });
 }

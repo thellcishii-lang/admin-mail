@@ -2,6 +2,7 @@ import { db, ensureReady } from "@/lib/db";
 import { authenticate, apiError } from "@/lib/apikeys";
 import { listMailboxes } from "@/lib/mailboxes";
 import { sendMail, smtpConfigured } from "@/lib/mailer";
+import { parseAttachments } from "@/lib/attachments";
 
 // AI-DXシステム: メール送信（write権限が必要）。様式と送信アドレスの解決は
 // 連動送信用の /api/send と同じ考え方で、送信履歴は sent_emails に残る。
@@ -19,6 +20,14 @@ export async function POST(request) {
   const body = String(payload.body || "");
   if (!to || !subject || !body) {
     return apiError(400, "bad_request", "宛先・件名・本文が必要です");
+  }
+
+  // 添付: 不正なものがあればここで 400 を返し、添付なしで送らない
+  let attachments = [];
+  try {
+    attachments = parseAttachments(payload.attachments);
+  } catch (e) {
+    return apiError(400, "bad_request", e.message);
   }
 
   let template = null;
@@ -52,14 +61,15 @@ export async function POST(request) {
   }
 
   try {
-    await sendMail({ template, to, subject, body, attachments: [], mailbox });
+    await sendMail({ template, to, subject, body, attachments, mailbox });
   } catch (e) {
     return apiError(502, "send_failed", `送信に失敗しました: ${e.message}`);
   }
+  const attachmentNames = attachments.map((a) => a.filename).join(", ");
   await db().query(
     `INSERT INTO sent_emails (user_id, template_id, to_address, subject, body, attachment_names, batch_id, account_id, mailbox_id)
-     VALUES (NULL,$1,$2,$3,$4,'',NULL,$5,$6)`,
-    [template?.id || null, to, subject, body, auth.account.id, mailbox.id]
+     VALUES (NULL,$1,$2,$3,$4,$7,NULL,$5,$6)`,
+    [template?.id || null, to, subject, body, auth.account.id, mailbox.id, attachmentNames]
   );
   return Response.json({ ok: true, from: mailbox.address, template: template?.name || null });
 }

@@ -1,7 +1,7 @@
 // 運営者通知のスタブテスト（実メールは送らない）。
 // 実行: node scripts/test-operator-notify.mjs
 import assert from "node:assert";
-import { notifyOperatorSignup, OPERATOR_NOTIFY_RECIPIENTS } from "../lib/operatorNotify.js";
+import { notifyOperatorSignup, sendOperatorTestNotification, isOperatorAdmin, OPERATOR_NOTIFY_RECIPIENTS } from "../lib/operatorNotify.js";
 
 let sent = null;
 const result = await notifyOperatorSignup(
@@ -34,4 +34,32 @@ const failed = await notifyOperatorSignup(
 );
 assert.equal(failed.ok, false);
 
-console.log("operatorNotify stub test: OK (both recipients, content, failure-safe)");
+// --- テスト送信 ---
+let testSent = null;
+const testResult = await sendOperatorTestNotification(
+  { at: new Date("2026-12-09T03:14:16Z"), requestedBy: "admin@agent-partners.space" },
+  async (message) => { testSent = message; }
+);
+assert.equal(testResult.ok, true);
+assert.deepEqual(testSent.to, ["admin@agent-partners.space", "everyone.s.ishii@gmail.com"]);
+assert.match(testSent.subject, /【テスト】/);
+assert.match(testSent.subject, /HTMLメール/);
+assert.match(testSent.text, /テスト送信です/);
+assert.match(testSent.text, /製品：HTMLメール/);
+assert.match(testSent.text, /2026\/12\/09 12:14:16（JST）/);
+
+// テスト送信の失敗はエラーを返す（例外を投げない）
+const testFailed = await sendOperatorTestNotification({}, async () => { throw new Error("SMTP down"); });
+assert.equal(testFailed.ok, false);
+assert.match(testFailed.error, /SMTP down/);
+
+// --- 運営者判定（顧客アカウントの管理者・アドレスログインは不可） ---
+const op = { operatorAccountId: 1, operatorEmail: "owner@example.co.jp" };
+assert.equal(isOperatorAdmin({ kind: "admin", accountId: 1, email: "a@example.co.jp" }, op), true);
+assert.equal(isOperatorAdmin({ kind: "admin", accountId: 2, email: "customer@example.co.jp" }, op), false);
+assert.equal(isOperatorAdmin({ kind: "mailbox", accountId: 1, email: "admin@agent-partners.space" }, op), false);
+assert.equal(isOperatorAdmin(null, op), false);
+assert.equal(isOperatorAdmin({ kind: "admin", accountId: 2, email: "Owner@Example.co.jp" }, op), true);
+assert.equal(isOperatorAdmin({ kind: "admin", accountId: 2, email: "customer@example.co.jp" }, { operatorAccountId: 1 }), false);
+
+console.log("operatorNotify stub test: OK (both recipients, content, failure-safe, test send, operator guard)");

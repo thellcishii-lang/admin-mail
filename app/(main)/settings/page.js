@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { requireUser, isOperatorAdminUser } from "@/lib/auth";
 import { listMailboxes, mailboxLimitFor } from "@/lib/mailboxes";
-import { saveMailboxAction, deleteMailboxAction, regenerateLinkKeyAction, saveApiWindowAction, issueApiKeyAction, revokeApiKeyAction } from "@/lib/actions";
+import { saveMailboxAction, deleteMailboxAction, regenerateLinkKeyAction, saveApiWindowAction, issueApiKeyAction, revokeApiKeyAction, sendTestNotificationAction } from "@/lib/actions";
+import { OPERATOR_NOTIFY_RECIPIENTS } from "@/lib/operatorNotify";
 import { ensureLinkKey } from "@/lib/link";
 import { listApiKeys, apiEnabledFor } from "@/lib/apikeys";
 
@@ -83,6 +84,7 @@ export default async function SettingsPage({ searchParams }) {
   const apiKeys = await listApiKeys(user.accountId);
   const apiEnabled = await apiEnabledFor(user.accountId);
   const manualUrl = `${process.env.APP_BASE_URL || "https://admin-mail-green.vercel.app"}/ai-manual`;
+  const isOperator = await isOperatorAdminUser(user);
   return (
     <div>
       <h1 className="text-lg font-bold">アドレス設定（{boxes.length}/{limit}）</h1>
@@ -165,6 +167,16 @@ export default async function SettingsPage({ searchParams }) {
       </div>
       {sp?.done && <p className="mt-3 rounded bg-emerald-50 px-3 py-2 text-sm text-emerald-700">保存しました</p>}
       {sp?.error && <p className="mt-3 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{sp.error}</p>}
+      {isOperator && (
+        <div id="operator-test" className="mt-4 rounded-xl bg-white p-5 shadow">
+          <h2 className="font-bold">運営者通知メールのテスト</h2>
+          <p className="mt-1 text-sm text-slate-500">申し込み通知と同じ経路で、{OPERATOR_NOTIFY_RECIPIENTS.join(" と ")} の両方へテストメールを送ります。この欄は運営者アカウントの管理者にだけ表示されます。</p>
+          {sp?.test_sent && <p className="mt-3 rounded bg-emerald-50 px-3 py-2 text-sm text-emerald-700">テストメールを送信しました（{OPERATOR_NOTIFY_RECIPIENTS.join("、")}）。受信を確認してください。</p>}
+          <form action={sendTestNotificationAction} className="mt-3">
+            <button className="rounded bg-slate-800 px-4 py-1.5 text-sm font-medium text-white hover:bg-slate-700">テストメールを送る</button>
+          </form>
+        </div>
+      )}
       <div className="mt-4 space-y-4">
         {boxes.map((box) => (
           <details key={box.id} className="rounded-xl bg-white p-5 shadow">

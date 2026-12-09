@@ -50,11 +50,20 @@ export default function AiManualPage() {
           <tr><td className={td}><span className={code}>GET /api/v1/inbox/:uid</span></td><td className={td}>メール1件の本文（text）と添付ファイル名の一覧。クエリ: mailbox_address、folder。<strong>開くと既読になります</strong></td><td className={td}>読み取り</td></tr>
           <tr><td className={td}><span className={code}>GET /api/v1/templates</span></td><td className={td}>送信に使える様式（テンプレート）の一覧（id・名前・差出人アドレス）</td><td className={td}>読み取り</td></tr>
           <tr><td className={td}><span className={code}>POST /api/v1/send</span></td><td className={td}>メール送信。JSON: to（必須）、subject（必須）、body（必須）、template_id（任意。省略時は先頭の様式）、mailbox_address（任意。省略時は様式の差出人に合うアドレス→先頭のアドレス）。送信履歴はHTMLメール側に残る</td><td className={td}>送信</td></tr>
+          <tr><td className={td}><span className={code}>GET /api/v1/auto-reply-rules</span></td><td className={td}>自動返信ルールの一覧（対象アドレス・条件・返信内容・オン/オフ）</td><td className={td}>読み取り</td></tr>
+          <tr><td className={td}><span className={code}>POST /api/v1/auto-reply-rules</span></td><td className={td}>自動返信ルールの作成。JSON: mailbox_address（必須）、condition_field（from = 差出人メール / subject = 件名）、match_type（exact = 完全一致〈既定〉/ contains = 含む）、match_value（空ならすべてのメール）、reply_subject（空なら Re: 元の件名）、reply_body（必須）、template_id（任意）、enabled（任意、既定オン）、name（任意）</td><td className={td}>送信</td></tr>
+          <tr><td className={td}><span className={code}>PATCH /api/v1/auto-reply-rules/:id</span></td><td className={td}>ルールの変更。部分更新可で、enabled だけ渡せばオン/オフ切り替えになる</td><td className={td}>送信</td></tr>
+          <tr><td className={td}><span className={code}>DELETE /api/v1/auto-reply-rules/:id</span></td><td className={td}>ルールの削除</td><td className={td}>送信</td></tr>
         </tbody>
       </table>
       <p className={p}>
         受信メールは、読むたびに利用者のメールサーバーへ取りに行く方式です（こちらに本文は保存されていません）。
         そのため一覧の取得には少し時間がかかることがあります。削除・移動・旗の付け外しは、この窓口ではできません。
+      </p>
+      <p className={p}>
+        自動返信の判定も、受信確認のタイミング（受信トレイを開いたとき・この窓口で受信一覧を見たとき）に行われます。
+        届いてすぐではなく少し遅れて返ることがあります。ルールを作る前に届いていたメールには返しません。
+        同じ差出人へは1ルールにつき1日1通までで、no-reply・配信不能のお知らせ・他の自動返信には返しません。
       </p>
 
       <h2 className={h2}>作法（必ず守ってください）</h2>
@@ -96,6 +105,13 @@ export default function AiManualPage() {
       <p className={p}>
         「このお知らせを○○さんに送って」→ templates で様式を確認 → 宛先・件名・本文を見せて確認 →
         「送って」で送信する。
+      </p>
+      <h3 className={h3}>型D: 自動返信の設定</h3>
+      <p className={p}>
+        「お問い合わせが来たら、受け付けたって自動で返して」→ 対象アドレス・条件（差出人か件名か、完全一致か含むか）・
+        返信の件名と本文を組み立てて利用者に見せる → 確認が取れたら POST /api/v1/auto-reply-rules で作成する。
+        自動返信は以後、条件に当たるたびに勝手に送られるものなので、作る前に必ず内容の確認を取ってください。
+        止めたいと言われたら PATCH で enabled を false にしてください。
       </p>
 
       <h2 className={h2}>エラー</h2>

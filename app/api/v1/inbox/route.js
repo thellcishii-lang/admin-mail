@@ -1,7 +1,9 @@
+import { after } from "next/server";
 import { ensureReady } from "@/lib/db";
 import { authenticate, apiError } from "@/lib/apikeys";
 import { listMailboxes } from "@/lib/mailboxes";
 import { listInbox, NotConfiguredError } from "@/lib/mailbox";
+import { runAutoReplies } from "@/lib/autoReply";
 
 // AI-DXシステム: 受信一覧。開いた時に相手サーバーへ取りに行く（本文は保存しない）。
 // クエリ: mailbox_address（省略時は先頭のアドレス）, folder（inbox/spam/trash/flagged）, limit（最大100、既定30）
@@ -20,6 +22,12 @@ export async function GET(request) {
   const folder = url.searchParams.get("folder") || "inbox";
   try {
     const messages = await listInbox({ limit, folder, mailbox });
+    // 自動返信の判定も受信確認のタイミングで（応答の後に実行）
+    if (folder === "inbox") {
+      after(async () => {
+        await runAutoReplies({ accountId: auth.account.id, mailboxes: boxes });
+      });
+    }
     return Response.json({ mailbox: mailbox.address, folder, messages });
   } catch (e) {
     if (e instanceof NotConfiguredError) {

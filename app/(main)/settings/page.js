@@ -1,7 +1,10 @@
 import { redirect } from "next/navigation";
 import { requireUser, isOperatorAdminUser } from "@/lib/auth";
 import { listMailboxes, mailboxLimitFor, isInternalAccount } from "@/lib/mailboxes";
-import { saveMailboxAction, deleteMailboxAction, regenerateLinkKeyAction, saveApiWindowAction, issueApiKeyAction, revokeApiKeyAction, sendTestNotificationAction, saveInternalFlagAction } from "@/lib/actions";
+import { saveMailboxAction, deleteMailboxAction, regenerateLinkKeyAction, saveApiWindowAction, issueApiKeyAction, revokeApiKeyAction, sendTestNotificationAction, saveInternalFlagAction, saveAutoReplyRuleAction, deleteAutoReplyRuleAction, toggleAutoReplyRuleAction } from "@/lib/actions";
+import { listAutoReplyRules } from "@/lib/autoReply";
+import { ruleLabel } from "@/lib/autoReplyRules";
+import { db } from "@/lib/db";
 import { OPERATOR_NOTIFY_RECIPIENTS } from "@/lib/operatorNotify";
 import { ensureLinkKey } from "@/lib/link";
 import { listApiKeys, apiEnabledFor } from "@/lib/apikeys";
@@ -74,6 +77,65 @@ function MailboxForm({ box }) {
   );
 }
 
+function AutoReplyRuleForm({ rule, boxes, templates }) {
+  return (
+    <form action={saveAutoReplyRuleAction} className="grid grid-cols-2 gap-3">
+      {rule && <input type="hidden" name="id" value={rule.id} />}
+      <div>
+        <label className={labelCls}>対象のアドレス</label>
+        <select name="mailbox_id" defaultValue={rule?.mailbox_id || boxes[0]?.id} className={inputCls}>
+          {boxes.map((b) => <option key={b.id} value={b.id}>{b.address}</option>)}
+        </select>
+      </div>
+      <div>
+        <label className={labelCls}>ルールの名前（任意）</label>
+        <input name="name" placeholder="例: 見積もり依頼への返信" defaultValue={rule?.name || ""} className={inputCls} />
+      </div>
+      <div>
+        <label className={labelCls}>条件</label>
+        <select name="condition_field" defaultValue={rule?.condition_field || "from"} className={inputCls}>
+          <option value="from">差出人メール</option>
+          <option value="subject">件名</option>
+        </select>
+      </div>
+      <div>
+        <label className={labelCls}>合わせ方</label>
+        <select name="match_type" defaultValue={rule?.match_type || "exact"} className={inputCls}>
+          <option value="exact">完全一致</option>
+          <option value="contains">含む</option>
+        </select>
+      </div>
+      <div className="col-span-2">
+        <label className={labelCls}>条件の値（空欄なら、すべてのメールに返します）</label>
+        <input name="match_value" placeholder="例: info@example.co.jp ／ お問い合わせ" defaultValue={rule?.match_value || ""} className={inputCls} />
+      </div>
+      <div>
+        <label className={labelCls}>返信の件名（空欄なら Re: 元の件名）</label>
+        <input name="reply_subject" defaultValue={rule?.reply_subject || ""} className={inputCls} />
+      </div>
+      <div>
+        <label className={labelCls}>使う様式</label>
+        <select name="template_id" defaultValue={rule?.template_id || ""} className={inputCls}>
+          <option value="">様式なし</option>
+          {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
+      </div>
+      <div className="col-span-2">
+        <label className={labelCls}>返信本文</label>
+        <textarea name="reply_body" required rows={5} defaultValue={rule?.reply_body || ""}
+          placeholder={"お問い合わせありがとうございます。\n内容を確認して、改めてご連絡します。"} className={inputCls} />
+      </div>
+      <div className="col-span-2 flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="enabled" defaultChecked={rule ? rule.enabled : true} className="h-4 w-4" />
+          このルールをオンにする
+        </label>
+        <button className="rounded bg-slate-800 px-4 py-1.5 text-sm font-medium text-white hover:bg-slate-700">{rule ? "更新" : "ルールを追加"}</button>
+      </div>
+    </form>
+  );
+}
+
 export default async function SettingsPage({ searchParams }) {
   const user = await requireUser();
   if (user.kind !== "admin") redirect("/");
@@ -86,6 +148,11 @@ export default async function SettingsPage({ searchParams }) {
   const manualUrl = `${process.env.APP_BASE_URL || "https://admin-mail-green.vercel.app"}/ai-manual`;
   const isOperator = await isOperatorAdminUser(user);
   const isInternal = isOperator ? await isInternalAccount(user.accountId) : false;
+  const autoReplyRules = await listAutoReplyRules(user.accountId);
+  const { rows: templates } = await db().query(
+    "SELECT id, name FROM mail_templates WHERE account_id = $1 ORDER BY position, id",
+    [user.accountId]
+  );
   return (
     <div>
       <h1 className="text-lg font-bold">アドレス設定（{boxes.length}/{limit}）</h1>
@@ -168,6 +235,49 @@ export default async function SettingsPage({ searchParams }) {
       </div>
       {sp?.done && <p className="mt-3 rounded bg-emerald-50 px-3 py-2 text-sm text-emerald-700">保存しました</p>}
       {sp?.error && <p className="mt-3 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{sp.error}</p>}
+      <div id="auto-reply" className="mt-4 rounded-xl bg-white p-5 shadow">
+        <h2 className="font-bold">自動返信</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          「このときは、これで返す」をアドレスごとに決めておけます。差出人メールか件名が条件に当たったメールへ、決めた件名・本文で自動で返信します。
+          判定は受信確認のとき（受信トレイを開いたとき・AIが受信一覧を見たとき）に行うので、届いてすぐではなく、少し遅れて返ることがあります。
+          ルールを作る前に届いていたメールには返しません。同じ差出人へは1ルールにつき1日1通までで、no-replyや配信不能のお知らせ、他の自動返信には返しません。
+        </p>
+        {autoReplyRules.length > 0 && (
+          <div className="mt-4 space-y-3">
+            {autoReplyRules.map((rule) => (
+              <details key={rule.id} className="rounded-lg border border-slate-200 p-4">
+                <summary className="cursor-pointer text-sm font-medium">
+                  <span className={rule.enabled ? "text-emerald-600" : "text-slate-400"}>{rule.enabled ? "オン" : "オフ"}</span>
+                  <span className="ml-2">{ruleLabel(rule)}</span>
+                  <span className="ml-2 font-normal text-slate-400">{rule.mailbox_address}</span>
+                </summary>
+                <div className="mt-4">
+                  <AutoReplyRuleForm rule={rule} boxes={boxes} templates={templates} />
+                  <div className="mt-3 flex flex-wrap items-center gap-4">
+                    <form action={toggleAutoReplyRuleAction}>
+                      <input type="hidden" name="id" value={rule.id} />
+                      <input type="hidden" name="enabled" value={rule.enabled ? "0" : "1"} />
+                      <button className="text-sm text-slate-600 hover:underline">{rule.enabled ? "オフにする" : "オンにする"}</button>
+                    </form>
+                    <form action={deleteAutoReplyRuleAction}>
+                      <input type="hidden" name="id" value={rule.id} />
+                      <button className="text-sm text-red-600 hover:underline">このルールを削除</button>
+                    </form>
+                  </div>
+                </div>
+              </details>
+            ))}
+          </div>
+        )}
+        <details className="mt-4 rounded-lg border border-slate-200 p-4" open={autoReplyRules.length === 0}>
+          <summary className="cursor-pointer text-sm font-medium">＋ ルールを追加</summary>
+          <div className="mt-4">
+            {boxes.length > 0
+              ? <AutoReplyRuleForm rule={null} boxes={boxes} templates={templates} />
+              : <p className="text-sm text-slate-500">先にアドレスを登録してください。</p>}
+          </div>
+        </details>
+      </div>
       {isOperator && (
         <>
         <div id="operator-internal" className="mt-4 rounded-xl bg-white p-5 shadow">

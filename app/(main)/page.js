@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { after } from "next/server";
 import { listInbox, imapConfigured, NotConfiguredError } from "@/lib/mailbox";
+import { runAutoReplies } from "@/lib/autoReply";
 import { inboxBulkAction } from "@/lib/actions";
 import { requireUser } from "@/lib/auth";
 import { visibleMailboxes, pickMailbox } from "@/lib/mailboxes";
@@ -36,6 +38,14 @@ export default async function InboxPage({ searchParams }) {
     messages = await listInbox({ folder, address, limit: 100, mailbox });
   } catch (e) {
     error = e;
+  }
+
+  // 自動返信の判定は受信確認のタイミングで、画面表示の後に行う
+  // （有効なルールが無ければ何もしない）。
+  if (folder === "inbox" && !error) {
+    after(async () => {
+      await runAutoReplies({ accountId: user.accountId, mailboxes: boxes });
+    });
   }
 
   const qs = (f, a) => {

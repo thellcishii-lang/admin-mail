@@ -1,6 +1,9 @@
 // 連絡先マスキングのスタブテスト。実行: node scripts/test-masking.mjs
 import assert from "node:assert";
-import { maskParty, scrubEmails, scrubPhones, scrubAddresses, maskMessage } from "../lib/masking.js";
+import {
+  maskParty, scrubEmails, scrubPhones, scrubAddresses,
+  maskInboxMessage, maskMessageMetadata, maskMessage,
+} from "../lib/masking.js";
 
 const own = ["info@my-company.co.jp"];
 assert.equal(maskParty("山田太郎 <yamada@example.co.jp>", own), "山田太郎");
@@ -13,16 +16,44 @@ assert.equal(maskParty("", own), "");
 assert.equal(scrubEmails("連絡先は yamada@example.co.jp です", own), "連絡先は ●●● です");
 assert.equal(scrubEmails("自社は info@my-company.co.jp です", own), "自社は info@my-company.co.jp です");
 
-const masked = maskMessage({
+const rawMessage = {
+  uid: 123,
   from: "山田太郎 <yamada@example.co.jp>",
   to: "自社 <info@my-company.co.jp>",
-  subject: "yamada@example.co.jp より",
-  text: "メールは yamada@example.co.jp、電話は本文に残る",
-}, own);
+  subject: "連絡先 yamada@example.co.jp / 090-1234-5678",
+  date: "2026-12-10T00:00:00.000Z",
+  seen: false,
+  flagged: true,
+  text: "本文の秘密",
+  body: "本文の秘密",
+  html: "<p>本文の秘密</p>",
+  snippet: "抜粋の秘密",
+  attachments: ["秘密.pdf"],
+};
+
+// 一覧は uid・件名・差出人名・日時だけ。本文・抜粋・添付名は出さない。
+const listed = maskInboxMessage(rawMessage, own);
+assert.deepEqual(Object.keys(listed), ["uid", "subject", "from", "date"]);
+assert.equal(listed.uid, 123);
+assert.equal(listed.from, "山田太郎");
+assert.ok(!listed.subject.includes("yamada@example.co.jp"));
+assert.ok(!listed.subject.includes("090-1234-5678"));
+assert.ok(!JSON.stringify(listed).includes("秘密"));
+
+// 1件取得もメタデータだけ。本文確認は画面へ誘導する。
+const masked = maskMessageMetadata(rawMessage, own);
 assert.equal(masked.from, "山田太郎");
 assert.equal(masked.to, "自社 <info@my-company.co.jp>");
-assert.ok(!masked.subject.includes("yamada@example.co.jp"));
-assert.ok(!masked.text.includes("yamada@example.co.jp"));
+assert.equal(masked.seen, false);
+assert.equal(masked.flagged, true);
+assert.equal(masked.note, "本文は画面で確認してください");
+for (const key of ["text", "body", "html", "snippet", "attachments"]) {
+  assert.ok(!(key in masked), `${key} must be sealed`);
+}
+assert.ok(!JSON.stringify(masked).includes("秘密"));
+
+// 旧 maskMessage 経由でも本文は返らない。
+assert.ok(!("text" in maskMessage(rawMessage, own)));
 
 // 電話番号: 署名の形は伏せる
 for (const s of [

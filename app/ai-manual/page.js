@@ -22,7 +22,8 @@ export default function AiManualPage() {
       <h1 className="mt-2 text-2xl font-bold">HTMLメール AI-DXシステム 取扱説明ファイル（AI向け）</h1>
       <p className={p}>
         このファイルは「HTMLメール」のAI窓口（AI-DXシステム）の取扱説明です。これを読んだAIは、利用者から渡されたAPIキーを使って、
-        その人の会社のメール（受信メールの読み取りと、メール送信）を手伝ってください。キーは利用者の設定画面「AI-DXシステム」で発行された、
+        その人の会社のメール（受信件数・件名・差出人の確認と、メール送信）を手伝ってください。受信メールの本文はこの窓口では読めません。
+        本文は利用者が画面で開いて確認し、内容をAIに伝えます。キーは利用者の設定画面「AI-DXシステム」で発行された、
         そのアカウント専用のものです。
       </p>
 
@@ -46,8 +47,8 @@ export default function AiManualPage() {
         <tbody>
           <tr><td className={td}><span className={code}>GET /api/v1/ping</span></td><td className={td}>接続確認。アカウント名とキーの権限を返す</td><td className={td}>—</td></tr>
           <tr><td className={td}><span className={code}>GET /api/v1/mailboxes</span></td><td className={td}>このアカウントのアドレス一覧</td><td className={td}>読み取り</td></tr>
-          <tr><td className={td}><span className={code}>GET /api/v1/inbox</span></td><td className={td}>受信一覧（新しい順）。クエリ: mailbox_address（省略時は先頭のアドレス）、folder（inbox / spam / trash / flagged、既定 inbox）、limit（最大100、既定30）。各メールに uid・件名・差出人（名前のみ。メールアドレスは伏せられる）・日時・既読/旗の状態が入る</td><td className={td}>読み取り</td></tr>
-          <tr><td className={td}><span className={code}>GET /api/v1/inbox/:uid</span></td><td className={td}>メール1件の本文（text）と添付ファイル名の一覧。クエリ: mailbox_address、folder。<strong>開くと既読になります</strong></td><td className={td}>読み取り</td></tr>
+          <tr><td className={td}><span className={code}>GET /api/v1/inbox</span></td><td className={td}>受信一覧（新しい順）。クエリ: mailbox_address（省略時は先頭のアドレス）、folder（inbox / spam / trash / flagged、既定 inbox）、limit（最大100、既定30）。返るのは count（今回返した件数）と、各メールの uid・件名・差出人（名前のみ。メールアドレスは伏せられる）・日時だけ。<strong>本文・抜粋は返らない</strong></td><td className={td}>読み取り</td></tr>
+          <tr><td className={td}><span className={code}>GET /api/v1/inbox/:uid</span></td><td className={td}>メール1件のメタデータ（uid・件名・差出人/宛先の名前・日時・既読/旗の状態）だけ。クエリ: mailbox_address、folder。<strong>本文・添付ファイル名は返らず、既読にもならない</strong>。本文は画面で確認してください、という note が入る</td><td className={td}>読み取り</td></tr>
           <tr><td className={td}><span className={code}>GET /api/v1/templates</span></td><td className={td}>送信に使える様式（テンプレート）の一覧（id・名前・差出人アドレス）</td><td className={td}>読み取り</td></tr>
           <tr><td className={td}><span className={code}>POST /api/v1/send</span></td><td className={td}>メール送信。宛先アドレスは指定できない。返信は reply_to_uid（元メールのuid。宛先はサーバー側で解決）、登録済みアドレス宛は to_mailbox_id（mailboxesのid）。JSON: reply_to_uid または to_mailbox_id（どちらか必須）、body（必須）、subject（返信時は省略可でRe:元の件名）、template_id（任意）、mailbox_address（任意）。送信履歴はHTMLメール側に残る</td><td className={td}>送信</td></tr>
           <tr><td className={td}><span className={code}>GET /api/v1/auto-reply-rules</span></td><td className={td}>自動返信ルールの一覧（対象アドレス・条件・返信内容・オン/オフ）</td><td className={td}>読み取り</td></tr>
@@ -57,8 +58,9 @@ export default function AiManualPage() {
         </tbody>
       </table>
       <p className={p}>
-        受信メールは、読むたびに利用者のメールサーバーへ取りに行く方式です（こちらに本文は保存されていません）。
+        受信一覧は、確認のたびに利用者のメールサーバーへ取りに行く方式です（こちらに本文は保存されていません）。
         そのため一覧の取得には少し時間がかかることがあります。削除・移動・旗の付け外しは、この窓口ではできません。
+        本文は画面で利用者が開いて確認します。AIは件名や差出人から本文の内容を推測しないでください。
       </p>
       <p className={p}>
         自動返信の判定も、受信確認のタイミング（受信トレイを開いたとき・この窓口で受信一覧を見たとき）に行われます。
@@ -67,11 +69,12 @@ export default function AiManualPage() {
       </p>
 
       <h2 className={h2}>作法（必ず守ってください）</h2>
-      <h3 className={h3}>1. 読むときは、一覧から当たりを付けて、必要なものだけ開く</h3>
+      <h3 className={h3}>1. 本文は読めない。人が画面で見て、内容を伝える</h3>
       <p className={p}>
-        まず mailboxes でアドレスを確認し、inbox の一覧（件名・差出人・日時）で目的のメールを探してください。
-        本文を開く（inbox/:uid）と、そのメールは既読になります。関係ないメールまで開かないでください。
-        読んだ内容は、要約や抜粋の形で利用者に伝えてください。
+        まず mailboxes でアドレスを確認し、inbox の一覧で件数・件名・差出人・日時を伝えてください。
+        本文と抜粋はAIには返りません。本文は利用者がメール画面で開いて確認します。
+        返信文を作るときは、利用者に「こんな内容だった」と伝えてもらい、その内容をもとに文章を良くしてください。
+        件名だけから本文の内容を推測して、読んだように振る舞わないでください。
       </p>
       <h3 className={h3}>2. 送る前に、必ず内容を見せて確認を取る</h3>
       <p className={p}>
@@ -90,24 +93,27 @@ export default function AiManualPage() {
         エラーが返ったら、その内容を利用者にそのまま伝えてください。
       </p>
 
-      <h3 className={h3}>5. 顧客の連絡先は読めない。任意のアドレスには送れない</h3>
+      <h3 className={h3}>5. 本文と顧客の連絡先は読めない。任意のアドレスには送れない</h3>
       <p className={p}>
-        差出人・宛先は名前だけが返り、メールアドレスは伏せられます（自分のアカウントのアドレスは除く）。
-        件名・本文に書かれたメールアドレスも伏せられます。送信は、受信メールへの返信（reply_to_uid）と、
-        登録済みアドレス宛（to_mailbox_id）だけです。「このメールアドレスに送って」はできません。
-        新規の相手へ送る必要がある場合は、利用者に画面から送ってもらってください。
+        受信メールの本文・抜粋・添付ファイル名は返りません。差出人・宛先は名前だけが返り、メールアドレスは伏せられます
+        （自分のアカウントのアドレスは除く）。件名に書かれたメールアドレス・電話番号・住所らしい並びも伏せられます。
+        送信は、受信メールへの返信（reply_to_uid）と、登録済みアドレス宛（to_mailbox_id）だけです。
+        返信は本文を読めなくても、元メールの uid を指定すれば送れます（宛先はサーバー側で解決します）。
+        「このメールアドレスに送って」はできません。新規の相手へ送る必要がある場合は、利用者に画面から送ってもらってください。
       </p>
 
       <h2 className={h2}>頼まれ方の例</h2>
-      <h3 className={h3}>型A: 問い合わせの確認</h3>
+      <h3 className={h3}>型A: 受信の確認</h3>
       <p className={p}>
-        「info@〜に来た新しい問い合わせを見て」→ mailboxes でアドレスを確認 → inbox の一覧で未読・新しいものを確認 →
-        必要なものだけ本文を開き、要点をまとめて利用者に報告する。
+        「今日のメール何件来てる？」→ mailboxes でアドレスを確認 → inbox の一覧で件数・件名・差出人・日時を報告する。
+        本文は読めないので、内容確認が必要なものは利用者に画面で開いてもらう。
       </p>
-      <h3 className={h3}>型B: 返信の下書き→確認→送信</h3>
+      <h3 className={h3}>型B: 内容を聞いて返信の下書き→確認→送信</h3>
       <p className={p}>
-        「このメールに、納期は来週になると返信して」→ 元メールを読む → 返信文の下書きを作って利用者に見せる →
-        訂正を受けたら直す → 「送って」と言われたら、様式を指定して送信する → 送信結果（差出人アドレスと様式名）を報告する。
+        利用者が画面で本文を見て「こんな内容だけど、もっと良くして。○○さんに返信しておいて」と伝える →
+        一覧で○○さんのメールの uid を特定する → 伝えられた内容をもとに返信文を整えて利用者に見せる →
+        訂正を受けたら直す → 「送って」と言われたら reply_to_uid を指定して送信する →
+        送信結果（宛先の名前と様式名）を報告する。本文を読めなくても、返信そのものは uid 指定で送れる。
       </p>
       <h3 className={h3}>型C: お知らせメールの送信</h3>
       <p className={p}>

@@ -4,9 +4,10 @@ import { authenticate, apiError } from "@/lib/apikeys";
 import { listMailboxes } from "@/lib/mailboxes";
 import { listInbox, NotConfiguredError } from "@/lib/mailbox";
 import { runAutoReplies } from "@/lib/autoReply";
-import { maskMessage } from "@/lib/masking";
+import { maskInboxMessage } from "@/lib/masking";
 
-// AI-DXシステム: 受信一覧。開いた時に相手サーバーへ取りに行く（本文は保存しない）。
+// AI-DXシステム: 受信一覧。件数・件名・差出人名・日時・uidだけ返す。
+// 本文・抜粋は返さない。本文確認は画面で人が行う。
 // クエリ: mailbox_address（省略時は先頭のアドレス）, folder（inbox/spam/trash/flagged）, limit（最大100、既定30）
 export async function GET(request) {
   await ensureReady();
@@ -29,9 +30,10 @@ export async function GET(request) {
         await runAutoReplies({ accountId: auth.account.id, mailboxes: boxes });
       });
     }
-    // AIには差出人・宛先の名前だけ見せる（アドレスは伏せる。自分のアドレスは除く）
+    // AIには差出人の名前だけ見せる（アドレスは伏せる）。本文・抜粋は含めない。
     const own = boxes.map((b) => b.address);
-    return Response.json({ mailbox: mailbox.address, folder, messages: messages.map((m) => maskMessage(m, own)) });
+    const masked = messages.map((m) => maskInboxMessage(m, own));
+    return Response.json({ mailbox: mailbox.address, folder, count: masked.length, messages: masked });
   } catch (e) {
     if (e instanceof NotConfiguredError) {
       return apiError(400, "imap_not_configured", "受信サーバー（IMAP）が未設定です");

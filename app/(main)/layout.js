@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { requireUser, isOperatorAdminUser } from "@/lib/auth";
 import { logoutAction } from "@/lib/actions";
 import { db } from "@/lib/db";
 
@@ -9,6 +9,7 @@ export default async function MainLayout({ children }) {
   const user = await requireUser();
   const { rows } = await db().query("SELECT name FROM accounts WHERE id = $1", [user.accountId]);
   const accountName = rows[0]?.name || "";
+  const isOperator = await isOperatorAdminUser(user);
   const link = "block rounded px-3 py-2 text-sm hover:bg-slate-700";
   return (
     <div className="flex min-h-screen">
@@ -28,6 +29,7 @@ export default async function MainLayout({ children }) {
           <Link href="/sent" className={link}>送信済み</Link>
           <Link href="/templates" className={link}>様式（テンプレート）</Link>
           {user.kind === "admin" && <Link href="/settings" className={link}>アドレス設定</Link>}
+          {isOperator && <Link href="/operator" className={link}>運営コンソール</Link>}
           <Link href="/password" className={link}>パスワード変更</Link>
         </nav>
         <form action={logoutAction} className="px-2 pt-4">

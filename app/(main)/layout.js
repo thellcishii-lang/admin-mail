@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser, isOperatorAdminUser } from "@/lib/auth";
+import { requireUser, operatorAccessStateForUser } from "@/lib/auth";
 import { logoutAction } from "@/lib/actions";
 import { db } from "@/lib/db";
 
@@ -9,7 +9,8 @@ export default async function MainLayout({ children }) {
   const user = await requireUser();
   const { rows } = await db().query("SELECT name FROM accounts WHERE id = $1", [user.accountId]);
   const accountName = rows[0]?.name || "";
-  const isOperator = await isOperatorAdminUser(user);
+  // 運営者アカウントのアドレスログインでもリンクは出す（開いた先で理由を表示する）
+  const operatorState = await operatorAccessStateForUser(user);
   const link = "block rounded px-3 py-2 text-sm hover:bg-slate-700";
   return (
     <div className="flex min-h-screen">
@@ -18,6 +19,7 @@ export default async function MainLayout({ children }) {
           <p className="font-bold">HTMLメール</p>
           <p className="mt-1 break-all text-xs text-slate-400">{accountName}</p>
           <p className="break-all text-xs text-slate-400">{user.email}</p>
+          <p className="text-xs text-slate-500">{user.kind === "admin" ? "管理者ログイン" : "アドレスログイン"}</p>
         </div>
         <nav className="space-y-1 px-2">
           <Link href="/" className={link}>受信トレイ</Link>
@@ -29,7 +31,7 @@ export default async function MainLayout({ children }) {
           <Link href="/sent" className={link}>送信済み</Link>
           <Link href="/templates" className={link}>様式（テンプレート）</Link>
           {user.kind === "admin" && <Link href="/settings" className={link}>アドレス設定</Link>}
-          {isOperator && <Link href="/operator" className={link}>運営コンソール</Link>}
+          {operatorState !== "denied" && <Link href="/operator" className={link}>運営コンソール</Link>}
           <Link href="/password" className={link}>パスワード変更</Link>
         </nav>
         <form action={logoutAction} className="px-2 pt-4">

@@ -1,9 +1,8 @@
-import { redirect } from "next/navigation";
-import { requireUser, isOperatorAdminUser } from "@/lib/auth";
+import { requireUser, operatorAccessStateForUser } from "@/lib/auth";
 import { listOperatorAccounts, summarizeAccounts } from "@/lib/operatorConsole";
 import { MAILBOXES_PER_UNIT } from "@/lib/mailboxes";
 import { OPERATOR_NOTIFY_RECIPIENTS } from "@/lib/operatorNotify";
-import { sendTestNotificationAction, toggleAccountInternalAction } from "@/lib/actions";
+import { logoutAction, sendTestNotificationAction, toggleAccountInternalAction } from "@/lib/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +24,31 @@ function StatCard({ label, value, note }) {
 export default async function OperatorPage({ searchParams }) {
   const user = await requireUser();
   // 運営者アカウントの管理者のみ。顧客アカウントの管理者・アドレスログインは不可。
-  if (!(await isOperatorAdminUser(user))) redirect("/");
+  // 黙って受信トレイへ戻すと理由が分からないため、理由を表示する。
+  const operatorState = await operatorAccessStateForUser(user);
+  if (operatorState !== "ok") {
+    return (
+      <div className="max-w-xl rounded-xl bg-white p-5 shadow">
+        <h1 className="text-lg font-bold">運営コンソール</h1>
+        {operatorState === "mailbox" ? (
+          <p className="mt-2 text-sm text-slate-600">
+            今は<strong>アドレスログイン</strong>（{user.email}）で入っています。
+            運営コンソールは<strong>運営者管理者でログイン</strong>してください。
+            一度ログアウトして、管理者メールとパスワードで入り直すと開けます。
+          </p>
+        ) : (
+          <p className="mt-2 text-sm text-slate-600">
+            このアカウントでは運営コンソールを開けません。運営者管理者でログインしてください。
+          </p>
+        )}
+        <form action={logoutAction} className="mt-4">
+          <button className="rounded bg-slate-800 px-4 py-1.5 text-sm font-medium text-white hover:bg-slate-700">
+            ログアウトして入り直す
+          </button>
+        </form>
+      </div>
+    );
+  }
   const sp = await searchParams;
   const accounts = await listOperatorAccounts();
   const summary = summarizeAccounts(accounts);

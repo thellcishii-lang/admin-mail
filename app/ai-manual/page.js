@@ -46,10 +46,10 @@ export default function AiManualPage() {
         <tbody>
           <tr><td className={td}><span className={code}>GET /api/v1/ping</span></td><td className={td}>接続確認。アカウント名とキーの権限を返す</td><td className={td}>—</td></tr>
           <tr><td className={td}><span className={code}>GET /api/v1/mailboxes</span></td><td className={td}>このアカウントのアドレス一覧</td><td className={td}>読み取り</td></tr>
-          <tr><td className={td}><span className={code}>GET /api/v1/inbox</span></td><td className={td}>受信一覧（新しい順）。クエリ: mailbox_address（省略時は先頭のアドレス）、folder（inbox / spam / trash / flagged、既定 inbox）、limit（最大100、既定30）。各メールに uid・件名・差出人・日時・既読/旗の状態が入る</td><td className={td}>読み取り</td></tr>
+          <tr><td className={td}><span className={code}>GET /api/v1/inbox</span></td><td className={td}>受信一覧（新しい順）。クエリ: mailbox_address（省略時は先頭のアドレス）、folder（inbox / spam / trash / flagged、既定 inbox）、limit（最大100、既定30）。各メールに uid・件名・差出人（名前のみ。メールアドレスは伏せられる）・日時・既読/旗の状態が入る</td><td className={td}>読み取り</td></tr>
           <tr><td className={td}><span className={code}>GET /api/v1/inbox/:uid</span></td><td className={td}>メール1件の本文（text）と添付ファイル名の一覧。クエリ: mailbox_address、folder。<strong>開くと既読になります</strong></td><td className={td}>読み取り</td></tr>
           <tr><td className={td}><span className={code}>GET /api/v1/templates</span></td><td className={td}>送信に使える様式（テンプレート）の一覧（id・名前・差出人アドレス）</td><td className={td}>読み取り</td></tr>
-          <tr><td className={td}><span className={code}>POST /api/v1/send</span></td><td className={td}>メール送信。JSON: to（必須）、subject（必須）、body（必須）、template_id（任意。省略時は先頭の様式）、mailbox_address（任意。省略時は様式の差出人に合うアドレス→先頭のアドレス）。送信履歴はHTMLメール側に残る</td><td className={td}>送信</td></tr>
+          <tr><td className={td}><span className={code}>POST /api/v1/send</span></td><td className={td}>メール送信。宛先アドレスは指定できない。返信は reply_to_uid（元メールのuid。宛先はサーバー側で解決）、登録済みアドレス宛は to_mailbox_id（mailboxesのid）。JSON: reply_to_uid または to_mailbox_id（どちらか必須）、body（必須）、subject（返信時は省略可でRe:元の件名）、template_id（任意）、mailbox_address（任意）。送信履歴はHTMLメール側に残る</td><td className={td}>送信</td></tr>
           <tr><td className={td}><span className={code}>GET /api/v1/auto-reply-rules</span></td><td className={td}>自動返信ルールの一覧（対象アドレス・条件・返信内容・オン/オフ）</td><td className={td}>読み取り</td></tr>
           <tr><td className={td}><span className={code}>POST /api/v1/auto-reply-rules</span></td><td className={td}>自動返信ルールの作成。JSON: mailbox_address（必須）、condition_field（from = 差出人メール / subject = 件名）、match_type（exact = 完全一致〈既定〉/ contains = 含む）、match_value（空ならすべてのメール）、reply_subject（空なら Re: 元の件名）、reply_body（必須）、template_id（任意）、enabled（任意、既定オン）、name（任意）</td><td className={td}>送信</td></tr>
           <tr><td className={td}><span className={code}>PATCH /api/v1/auto-reply-rules/:id</span></td><td className={td}>ルールの変更。部分更新可で、enabled だけ渡せばオン/オフ切り替えになる</td><td className={td}>送信</td></tr>
@@ -75,19 +75,27 @@ export default function AiManualPage() {
       </p>
       <h3 className={h3}>2. 送る前に、必ず内容を見せて確認を取る</h3>
       <p className={p}>
-        送信は取り消せません。送る前に、宛先・件名・本文・使う様式を利用者に見せて「この内容で送ります」と確認を取り、
+        送信は取り消せません。送る前に、宛先の名前・件名・本文・使う様式を利用者に見せて「この内容で送ります」と確認を取り、
         利用者が明示的に「送って」と言ったときだけ POST /api/v1/send を呼んでください。
         頼まれていないメールを勝手に作って送ることは、絶対にしないでください。
       </p>
       <h3 className={h3}>3. 宛先は最後にもう一度読み返す</h3>
       <p className={p}>
         宛先の取り違えが一番大きな事故になります。似た名前・似たアドレスの相手がいる場合は、送信前に利用者に確認してください。
-        返信のときは、元のメールの差出人と件名（Re:）を元に組み立ててください。
+        返信のときは reply_to_uid に元メールの uid を指定してください（宛先はサーバー側で解決します）。
       </p>
       <h3 className={h3}>4. 分からないことは、推測で進めず利用者に聞く</h3>
       <p className={p}>
         どのアドレス宛のメールか曖昧なとき、様式の選び方に迷うときは、勝手に決めずに利用者に聞いてください。
         エラーが返ったら、その内容を利用者にそのまま伝えてください。
+      </p>
+
+      <h3 className={h3}>5. 顧客の連絡先は読めない。任意のアドレスには送れない</h3>
+      <p className={p}>
+        差出人・宛先は名前だけが返り、メールアドレスは伏せられます（自分のアカウントのアドレスは除く）。
+        件名・本文に書かれたメールアドレスも伏せられます。送信は、受信メールへの返信（reply_to_uid）と、
+        登録済みアドレス宛（to_mailbox_id）だけです。「このメールアドレスに送って」はできません。
+        新規の相手へ送る必要がある場合は、利用者に画面から送ってもらってください。
       </p>
 
       <h2 className={h2}>頼まれ方の例</h2>
@@ -103,7 +111,7 @@ export default function AiManualPage() {
       </p>
       <h3 className={h3}>型C: お知らせメールの送信</h3>
       <p className={p}>
-        「このお知らせを○○さんに送って」→ templates で様式を確認 → 宛先・件名・本文を見せて確認 →
+        「このお知らせを○○さんに送って」→ まず、その相手からの受信メールへの返信として送れるか確認する（reply_to_uid）。新規の相手にはこの窓口からは送れないので、利用者に画面から送ってもらう → templates で様式を確認 → 宛先の名前・件名・本文を見せて確認 →
         「送って」で送信する。
       </p>
       <h3 className={h3}>型D: 自動返信の設定</h3>

@@ -26,7 +26,7 @@ export async function PATCH(request, { params }) {
   if (onlyEnabled && "enabled" in payload) {
     await setAutoReplyRuleEnabled(auth.account.id, id, payload.enabled);
   } else {
-    const merged = { ...publicRule(current) };
+    const merged = { ...current }; // 内部の生値でマージ（publicRuleは伏せ字入り）
     for (const k of keys) if (k in payload) merged[k] = payload[k];
     const result = await saveAutoReplyRule(auth.account.id, merged, Number(id));
     if (result.error) return apiError(400, "bad_request", result.error);

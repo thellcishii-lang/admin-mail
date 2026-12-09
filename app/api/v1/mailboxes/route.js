@@ -9,6 +9,6 @@ export async function GET(request) {
   if (auth instanceof Response) return auth;
   const boxes = await listMailboxes(auth.account.id);
   return Response.json({
-    mailboxes: boxes.map((b) => ({ address: b.address, display_name: b.display_name })),
+    mailboxes: boxes.map((b) => ({ id: b.id, address: b.address, display_name: b.display_name })),
   });
 }

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { requireUser, isOperatorAdminUser } from "@/lib/auth";
-import { listMailboxes, mailboxLimitFor } from "@/lib/mailboxes";
-import { saveMailboxAction, deleteMailboxAction, regenerateLinkKeyAction, saveApiWindowAction, issueApiKeyAction, revokeApiKeyAction, sendTestNotificationAction } from "@/lib/actions";
+import { listMailboxes, mailboxLimitFor, isInternalAccount } from "@/lib/mailboxes";
+import { saveMailboxAction, deleteMailboxAction, regenerateLinkKeyAction, saveApiWindowAction, issueApiKeyAction, revokeApiKeyAction, sendTestNotificationAction, saveInternalFlagAction } from "@/lib/actions";
 import { OPERATOR_NOTIFY_RECIPIENTS } from "@/lib/operatorNotify";
 import { ensureLinkKey } from "@/lib/link";
 import { listApiKeys, apiEnabledFor } from "@/lib/apikeys";
@@ -85,6 +85,7 @@ export default async function SettingsPage({ searchParams }) {
   const apiEnabled = await apiEnabledFor(user.accountId);
   const manualUrl = `${process.env.APP_BASE_URL || "https://admin-mail-green.vercel.app"}/ai-manual`;
   const isOperator = await isOperatorAdminUser(user);
+  const isInternal = isOperator ? await isInternalAccount(user.accountId) : false;
   return (
     <div>
       <h1 className="text-lg font-bold">アドレス設定（{boxes.length}/{limit}）</h1>
@@ -168,6 +169,19 @@ export default async function SettingsPage({ searchParams }) {
       {sp?.done && <p className="mt-3 rounded bg-emerald-50 px-3 py-2 text-sm text-emerald-700">保存しました</p>}
       {sp?.error && <p className="mt-3 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{sp.error}</p>}
       {isOperator && (
+        <>
+        <div id="operator-internal" className="mt-4 rounded-xl bg-white p-5 shadow">
+          <h2 className="font-bold">自社用アカウント</h2>
+          <p className="mt-1 text-sm text-slate-500">このアカウントを自社用にすると、売上・契約数・MRRなどの集計から除外されます（集計は課金実装時にこのフラグで除外します）。この欄は運営者アカウントの管理者にだけ表示されます。</p>
+          <form action={saveInternalFlagAction} className="mt-3 flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="is_internal" defaultChecked={isInternal} className="h-4 w-4" />
+              自社用にする（集計から除外）
+            </label>
+            <button className="rounded border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">保存</button>
+            <span className="text-xs text-slate-400">現在: {isInternal ? "自社用（集計から除外）" : "通常アカウント（集計対象）"}</span>
+          </form>
+        </div>
         <div id="operator-test" className="mt-4 rounded-xl bg-white p-5 shadow">
           <h2 className="font-bold">運営者通知メールのテスト</h2>
           <p className="mt-1 text-sm text-slate-500">申し込み通知と同じ経路で、{OPERATOR_NOTIFY_RECIPIENTS.join(" と ")} の両方へテストメールを送ります。この欄は運営者アカウントの管理者にだけ表示されます。</p>
@@ -176,6 +190,7 @@ export default async function SettingsPage({ searchParams }) {
             <button className="rounded bg-slate-800 px-4 py-1.5 text-sm font-medium text-white hover:bg-slate-700">テストメールを送る</button>
           </form>
         </div>
+        </>
       )}
       <div className="mt-4 space-y-4">
         {boxes.map((box) => (

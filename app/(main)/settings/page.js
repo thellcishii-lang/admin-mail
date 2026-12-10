@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import CopyConnectBlock from "@/components/CopyConnectBlock";
 import { requireUser, isOperatorAdminUser } from "@/lib/auth";
 import { listMailboxes, mailboxLimitFor, isInternalAccount } from "@/lib/mailboxes";
 import { saveMailboxAction, deleteMailboxAction, regenerateLinkKeyAction, saveApiWindowAction, issueApiKeyAction, revokeApiKeyAction, sendTestNotificationAction, saveInternalFlagAction, saveAutoReplyRuleAction, deleteAutoReplyRuleAction, toggleAutoReplyRuleAction } from "@/lib/actions";
@@ -182,8 +183,9 @@ export default async function SettingsPage({ searchParams }) {
         </form>
         {sp?.issued_key && (
           <div className="mt-3 rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">
-            <p className="font-medium">APIキー「{sp.issued_name}」を発行しました。このキーは一度だけ表示されます。</p>
-            <p className="mt-1 break-all font-mono">{sp.issued_key}</p>
+            <p className="font-medium">APIキー「{sp.issued_name}」を発行しました。接続一式は一度だけ表示されます。下の文をそのままコピーして、あなたのAIに送ってください。</p>
+            <CopyConnectBlock text={`HTMLメールに接続してください。\n\n取扱説明（最初に必ず読んでください）: ${manualUrl}\nAPIのアドレス: ${process.env.APP_BASE_URL || "https://admin-mail-green.vercel.app"}/api/v1\nAPIキー: ${sp.issued_key}\n\nまず取扱説明を読んで、GET /api/v1/ping で接続を確認してください。`} />
+            <p className="mt-1 text-xs">再表示はできません。他の人に渡さないでください。</p>
           </div>
         )}
         <form action={issueApiKeyAction} className="mt-3 flex flex-wrap items-end gap-2">

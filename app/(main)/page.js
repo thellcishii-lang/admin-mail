@@ -66,7 +66,10 @@ export default async function InboxPage({ searchParams }) {
 
   return (
     <div>
-      <h1 className="text-lg font-bold">{FOLDERS.find(([k]) => k === folder)[1]}</h1>
+      <div className="flex items-center gap-3">
+        <h1 className="text-lg font-bold">{FOLDERS.find(([k]) => k === folder)[1]}</h1>
+        <Link href={`${qs(folder, address)}${qs(folder, address).includes("?") ? "&" : "?"}r=${Date.now()}`} className="rounded-full border border-gray-300 px-4 py-1.5 text-sm font-bold text-gray-700 hover:bg-gray-50">再読み込み</Link>
+      </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {FOLDERS.map(([key, label]) => (

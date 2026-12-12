@@ -238,7 +238,7 @@ export default async function SettingsPage({ searchParams }) {
       {sp?.done && <p className="mt-3 rounded bg-emerald-50 px-3 py-2 text-sm text-emerald-700">保存しました</p>}
       {sp?.error && <p className="mt-3 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{sp.error}</p>}
       <div id="auto-reply" className="mt-4 rounded-xl bg-white p-5 shadow">
-        <h2 className="font-bold">自動返信</h2>
+        <h2 id="auto-reply" className="font-bold">自動返信</h2>
         <p className="mt-1 text-sm text-slate-500">
           「このときは、これで返す」をアドレスごとに決めておけます。差出人メールか件名が条件に当たったメールへ、決めた件名・本文で自動で返信します。
           判定は受信確認のとき（受信トレイを開いたとき・AIが受信一覧を見たとき）に行うので、届いてすぐではなく、少し遅れて返ることがあります。

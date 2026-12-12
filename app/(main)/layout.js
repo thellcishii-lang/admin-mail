@@ -30,6 +30,7 @@ export default async function MainLayout({ children }) {
           <Link href="/broadcast" className={link}>一斉送信</Link>
           <Link href="/sent" className={link}>送信済み</Link>
           <Link href="/templates" className={link}>様式（テンプレート）</Link>
+          {user.kind === "admin" && <Link href="/settings#auto-reply" className={link}>自動返信</Link>}
           {user.kind === "admin" && <Link href="/settings" className={link}>アドレス設定</Link>}
           {operatorState !== "denied" && <Link href="/operator" className={link}>運営コンソール</Link>}
           <Link href="/password" className={link}>パスワード変更</Link>

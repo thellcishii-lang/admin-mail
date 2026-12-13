@@ -21,12 +21,15 @@ export default async function MainLayout({ children }) {
           <p className="break-all text-xs text-slate-400">{user.email}</p>
           <p className="text-xs text-slate-500">{user.kind === "admin" ? "管理者ログイン" : "アドレスログイン"}</p>
         </div>
+        <div className="px-2 pb-3">
+          <Link href="/compose" className="block rounded-lg bg-orange-500 px-3 py-2.5 text-center text-sm font-bold text-white hover:bg-orange-600">＋ 新規作成</Link>
+        </div>
         <nav className="space-y-1 px-2">
           <Link href="/" className={link}>受信トレイ</Link>
           <Link href="/?folder=spam" className={link}>迷惑メール</Link>
           <Link href="/?folder=trash" className={link}>削除済み</Link>
           <Link href="/?folder=flagged" className={link}>旗付き</Link>
-          <Link href="/compose" className={link}>個別送信</Link>
+          <Link href="/compose" className={link}>新規作成（個別送信）</Link>
           <Link href="/broadcast" className={link}>一斉送信</Link>
           <Link href="/sent" className={link}>送信済み</Link>
           <Link href="/templates" className={link}>様式（テンプレート）</Link>

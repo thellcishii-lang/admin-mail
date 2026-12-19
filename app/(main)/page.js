@@ -6,6 +6,7 @@ import { inboxBulkAction } from "@/lib/actions";
 import { requireUser } from "@/lib/auth";
 import { visibleMailboxes, pickMailbox } from "@/lib/mailboxes";
 import InboxBulkBar from "@/components/InboxBulkBar";
+import ReloadButton from "@/components/ReloadButton";
 
 export const dynamic = "force-dynamic";
 
@@ -69,7 +70,7 @@ export default async function InboxPage({ searchParams }) {
       <div className="flex items-center gap-3">
         <h1 className="text-lg font-bold">{FOLDERS.find(([k]) => k === folder)[1]}</h1>
         <Link href="/compose" className="rounded-full bg-orange-500 px-4 py-1.5 text-sm font-bold text-white hover:bg-orange-600">＋ 新規作成</Link>
-        <Link href={`${qs(folder, address)}${qs(folder, address).includes("?") ? "&" : "?"}r=${Date.now()}`} className="rounded-full border border-gray-300 px-4 py-1.5 text-sm font-bold text-gray-700 hover:bg-gray-50">再読み込み</Link>
+        <ReloadButton loadedAt={new Date().toLocaleTimeString("ja-JP", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", second: "2-digit" })} />
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">

@@ -21,21 +21,35 @@ export default function AiManualPage() {
       <p className="text-xs font-bold tracking-widest text-slate-400">AI-DXシステム・AI向けファイル</p>
       <h1 className="mt-2 text-2xl font-bold">HTMLメール AI-DXシステム 取扱説明ファイル（AI向け）</h1>
       <p className={p}>
-        このファイルは「HTMLメール」のAI窓口（AI-DXシステム）の取扱説明です。これを読んだAIは、利用者から渡されたAPIキーを使って、
+        このファイルは「HTMLメール」のAI窓口（AI-DXシステム）の取扱説明です。これを読んだAIは、利用者から渡されたAI連携URLを使って、
         その人の会社のメール（受信件数・件名・差出人の確認と、メール送信）を手伝ってください。受信メールの本文はこの窓口では読めません。
-        本文は利用者が画面で開いて確認し、内容をAIに伝えます。キーは利用者の設定画面「AI-DXシステム」で発行された、
+        本文は利用者が画面で開いて確認し、内容をAIに伝えます。AI連携URLは利用者の設定画面「AI-DXシステム（AI窓口）」で発行された、
         そのアカウント専用のものです。
       </p>
 
       <h2 className={h2}>接続方法</h2>
       <p className={p}>
-        ベースURL: <span className={code}>{BASE}</span>。すべてのリクエストにヘッダー
-        <span className={code}>Authorization: Bearer &lt;APIキー&gt;</span> を付けてください。
-        まず <span className={code}>GET /api/v1/ping</span> で接続を確認してください（アカウント名と権限が返ります）。
+        渡されるのはそのURLだけで、開いた先の本文の冒頭に「接続できています」とアカウント・アドレス一覧・現状が表示され、
+        接続方法も全部入っています。AI連携URL自体がAPIベースURLです。続きにパスを付けて叩いてください。
+        認証ヘッダーは不要です（URL自体が鍵です）。まず <span className={code}>GET {"{AI連携URL}"}/setup-status</span> で
+        接続と現状を確認してください（アカウント・権限・アドレス一覧・残っていることが返ります）。
       </p>
-      <pre className={pre}>{`curl ${BASE}/api/v1/ping -H "Authorization: Bearer hmk_..."`}</pre>
+      <pre className={pre}>{`curl {AI連携URL}/setup-status
+curl {AI連携URL}/mailboxes
+curl {AI連携URL}/inbox`}</pre>
       <p className={p}>
-        キーには権限が2種類あります。「読み取りのみ」のキーでは送信できません。権限が足りない場合は 403 が返ります。
+        連携URLを開いた先の本文が表示されるのは、発行から24時間・最初に開いてから30分以内だけです。
+        それ以降は本文は表示されなくなりますが、ベースURL（AI連携URL）での接続は、キーが無効化されるまで使えます。
+        本文が開けなかったり、接続で401が返ったりした場合は、利用者に設定画面でAI連携URLを新しく発行してもらってください。
+      </p>
+      <p className={p}>
+        ヘッダーを付けられる環境では、代わりにAPIベースURL <span className={code}>{BASE}/api/v1</span> にヘッダー
+        <span className={code}>Authorization: Bearer &lt;APIキー&gt;</span> を付けて叩いても同じです
+        （APIキーは連携URL本文の中に書かれています）。下のエンドポイント表はこの /api/v1 形式で書いています。
+        AI連携URLの続きに付ける場合は /api/v1 を付けず、<span className={code}>{"{AI連携URL}"}/inbox</span> の形にしてください。
+      </p>
+      <p className={p}>
+        権限が2種類あります。「読み取りのみ」では送信できません。権限が足りない場合は 403 が返ります。
         窓口自体がオフのときも 403（api_disabled）です。その場合は、利用者に設定画面でオンにしてもらってください。
       </p>
 
@@ -45,7 +59,8 @@ export default function AiManualPage() {
           <tr><th className={th}>メソッド・パス</th><th className={th}>内容</th><th className={th}>権限</th></tr>
         </thead>
         <tbody>
-          <tr><td className={td}><span className={code}>GET /api/v1/ping</span></td><td className={td}>接続確認。アカウント名とキーの権限を返す</td><td className={td}>—</td></tr>
+          <tr><td className={td}><span className={code}>GET /api/v1/setup-status</span></td><td className={td}>接続確認と現状。アカウント・権限・アドレス一覧・残っていること・次の一手を返す（AI連携URLでは <span className={code}>{"{AI連携URL}"}/setup-status</span>。連携URL本文の冒頭にも同じ内容が載る）</td><td className={td}>—</td></tr>
+          <tr><td className={td}><span className={code}>GET /api/v1/ping</span></td><td className={td}>接続確認。アカウント名と権限を返す</td><td className={td}>—</td></tr>
           <tr><td className={td}><span className={code}>GET /api/v1/mailboxes</span></td><td className={td}>このアカウントのアドレス一覧</td><td className={td}>読み取り</td></tr>
           <tr><td className={td}><span className={code}>GET /api/v1/inbox</span></td><td className={td}>受信一覧（新しい順）。クエリ: mailbox_address（省略時は先頭のアドレス）、folder（inbox / spam / trash / flagged、既定 inbox）、limit（最大100、既定30）。返るのは count（今回返した件数）と、各メールの uid・件名・差出人（名前のみ。メールアドレスは伏せられる）・日時だけ。<strong>本文・抜粋は返らない</strong></td><td className={td}>読み取り</td></tr>
           <tr><td className={td}><span className={code}>GET /api/v1/inbox/:uid</span></td><td className={td}>メール1件のメタデータ（uid・件名・差出人/宛先の名前・日時・既読/旗の状態）だけ。クエリ: mailbox_address、folder。<strong>本文・添付ファイル名は返らず、既読にもならない</strong>。本文は画面で確認してください、という note が入る</td><td className={td}>読み取り</td></tr>
@@ -134,9 +149,9 @@ export default function AiManualPage() {
           <tr><th className={th}>状態</th><th className={th}>意味と対処</th></tr>
         </thead>
         <tbody>
-          <tr><td className={td}>401 unauthorized</td><td className={td}>キーが無い、または正しくない。利用者にキーの確認を頼む</td></tr>
-          <tr><td className={td}>403 api_disabled</td><td className={td}>窓口がオフ。利用者に設定画面「AI-DXシステム」でオンにしてもらう</td></tr>
-          <tr><td className={td}>403 insufficient_scope</td><td className={td}>キーの権限が足りない（読み取りのみのキーで送信しようとした等）。利用者に権限のあるキーの発行を頼む</td></tr>
+          <tr><td className={td}>401 unauthorized</td><td className={td}>AI連携URL（またはキー）が無い、正しくない、無効化されている。利用者にAI連携URLの再発行を頼む</td></tr>
+          <tr><td className={td}>403 api_disabled</td><td className={td}>窓口がオフ。利用者に設定画面「AI-DXシステム（AI窓口）」でオンにしてもらう</td></tr>
+          <tr><td className={td}>403 insufficient_scope</td><td className={td}>権限が足りない（読み取りのみで送信しようとした等）。利用者に権限のあるAI連携URLの発行を頼む</td></tr>
           <tr><td className={td}>400 imap_not_configured / smtp_not_configured</td><td className={td}>そのアドレスの受信/送信サーバーが未設定。利用者にアドレス設定での登録を頼む</td></tr>
           <tr><td className={td}>502 imap_error / send_failed</td><td className={td}>サーバー接続や送信に失敗。少し待って再試行し、直らなければ利用者に伝える</td></tr>
           <tr><td className={td}>429 rate_limited</td><td className={td}>リクエストが多すぎる（120回/分）。少し待つ</td></tr>

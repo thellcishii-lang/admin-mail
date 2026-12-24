@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
-import CopyConnectBlock from "@/components/CopyConnectBlock";
+import IssueConnectUrl from "@/components/IssueConnectUrl";
 import { requireUser, isOperatorAdminUser } from "@/lib/auth";
 import { listMailboxes, mailboxLimitFor, isInternalAccount } from "@/lib/mailboxes";
-import { saveMailboxAction, deleteMailboxAction, regenerateLinkKeyAction, saveApiWindowAction, issueApiKeyAction, revokeApiKeyAction, sendTestNotificationAction, saveInternalFlagAction, saveAutoReplyRuleAction, deleteAutoReplyRuleAction, toggleAutoReplyRuleAction } from "@/lib/actions";
+import { saveMailboxAction, deleteMailboxAction, regenerateLinkKeyAction, saveApiWindowAction, revokeApiKeyAction, sendTestNotificationAction, saveInternalFlagAction, saveAutoReplyRuleAction, deleteAutoReplyRuleAction, toggleAutoReplyRuleAction } from "@/lib/actions";
 import { listAutoReplyRules } from "@/lib/autoReply";
 import { ruleLabel } from "@/lib/autoReplyRules";
 import { db } from "@/lib/db";
@@ -146,7 +146,6 @@ export default async function SettingsPage({ searchParams }) {
   const linkKey = await ensureLinkKey(user.accountId);
   const apiKeys = await listApiKeys(user.accountId);
   const apiEnabled = await apiEnabledFor(user.accountId);
-  const manualUrl = `${process.env.APP_BASE_URL || "https://admin-mail-green.vercel.app"}/ai-manual`;
   const isOperator = await isOperatorAdminUser(user);
   const isInternal = isOperator ? await isInternalAccount(user.accountId) : false;
   const autoReplyRules = await listAutoReplyRules(user.accountId);
@@ -172,36 +171,16 @@ export default async function SettingsPage({ searchParams }) {
       </div>
       <div id="ai-dx" className="mt-4 rounded-xl bg-white p-5 shadow">
         <h2 className="font-bold">AI-DXシステム（AI窓口）</h2>
-        <p className="mt-1 text-sm text-slate-500">発行したAPIキーを渡したAIが、このアカウントの受信メールを読んだり、メールを送ったりできるようになります。キーはこのアカウント専用で、上の連動キーとは別物です。削除や移動の操作は窓口にありません（読み取りと送信だけです）。</p>
+        <p className="mt-1 text-sm text-slate-500">AI連携URLを発行して、そのURLをあなたのAIに渡すと、AIがこのアカウントの受信件数を確認したり、メールを送ったりできるようになります。URLはこのアカウント専用で、上の連動キーとは別物です。削除や移動の操作は窓口にありません（読み取りと送信だけです）。</p>
         <form action={saveApiWindowAction} className="mt-3 flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="api_enabled" defaultChecked={apiEnabled} className="h-4 w-4" />
             AI窓口をオンにする
           </label>
           <button className="rounded border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">保存</button>
-          <span className="text-xs text-slate-400">現在: {apiEnabled ? "オン" : "オフ"}（オフの間は、発行済みのキーも使えません）</span>
+          <span className="text-xs text-slate-400">現在: {apiEnabled ? "オン" : "オフ"}（オフの間は、発行済みのAI連携URLも使えません）</span>
         </form>
-        {sp?.issued_key && (
-          <div className="mt-3 rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">
-            <p className="font-medium">APIキー「{sp.issued_name}」を発行しました。接続一式は一度だけ表示されます。下の文をそのままコピーして、あなたのAIに送ってください。</p>
-            <CopyConnectBlock text={`HTMLメールに接続してください。\n\n取扱説明（最初に必ず読んでください）: ${manualUrl}\nAPIのアドレス: ${process.env.APP_BASE_URL || "https://admin-mail-green.vercel.app"}/api/v1\nAPIキー: ${sp.issued_key}\n\nまず取扱説明を読んで、GET /api/v1/ping で接続を確認してください。`} />
-            <p className="mt-1 text-xs">再表示はできません。他の人に渡さないでください。</p>
-          </div>
-        )}
-        <form action={issueApiKeyAction} className="mt-3 flex flex-wrap items-end gap-2">
-          <div>
-            <label className={labelCls}>キーの名前</label>
-            <input name="name" placeholder="例: 自分のAI" className={inputCls} />
-          </div>
-          <div>
-            <label className={labelCls}>権限</label>
-            <select name="scopes" className={inputCls} defaultValue="read">
-              <option value="read">読み取りのみ</option>
-              <option value="write">読み取り＋送信</option>
-            </select>
-          </div>
-          <button className="rounded bg-slate-800 px-4 py-1.5 text-sm font-medium text-white hover:bg-slate-700">APIキーを発行する</button>
-        </form>
+        <IssueConnectUrl />
         {apiKeys.length > 0 && (
           <table className="mt-4 w-full text-sm">
             <thead>
@@ -221,7 +200,7 @@ export default async function SettingsPage({ searchParams }) {
                     {k.status === "active" && (
                       <form action={revokeApiKeyAction}>
                         <input type="hidden" name="id" value={k.id} />
-                        <button className="text-sm text-red-600 hover:underline">失効</button>
+                        <button className="text-sm text-red-600 hover:underline">無効にする</button>
                       </form>
                     )}
                   </td>
@@ -231,8 +210,7 @@ export default async function SettingsPage({ searchParams }) {
           </table>
         )}
         <p className="mt-3 text-sm text-slate-500">
-          AIへの渡し方: 発行したキーと、取扱説明のURLを一緒に渡してください。<br />
-          取扱説明: <span className="font-mono text-xs">{manualUrl}</span>（このURLは、ここでのみ案内しています）
+          AIへの渡し方: 「AI連携URLを発行」で出たURLを、そのままあなたのAIに渡してください。開いた先に接続方法と取扱説明への案内が入っています。キーを無効にすると、そのAI連携URLも使えなくなります。
         </p>
       </div>
       {sp?.done && <p className="mt-3 rounded bg-emerald-50 px-3 py-2 text-sm text-emerald-700">保存しました</p>}

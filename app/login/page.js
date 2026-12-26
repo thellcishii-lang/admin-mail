@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { loginAction } from "@/lib/actions";
+import Gtm from "@/components/Gtm";
 
 export default async function LoginPage({ searchParams }) {
   const sp = await searchParams;
   return (
     <main className="mx-auto mt-24 w-full max-w-sm px-4">
+      <Gtm />
       <div className="rounded-xl bg-white p-8 shadow">
         <h1 className="text-xl font-bold">HTMLメール</h1>
         <p className="mt-1 text-sm text-slate-500">会社のメールを、HTMLで送受信</p>

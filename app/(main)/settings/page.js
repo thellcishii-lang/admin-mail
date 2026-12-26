@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import IssueConnectUrl from "@/components/IssueConnectUrl";
+import SignUpEvent from "@/components/SignUpEvent";
 import { requireUser, isOperatorAdminUser } from "@/lib/auth";
 import { listMailboxes, mailboxLimitFor, isInternalAccount } from "@/lib/mailboxes";
 import { saveMailboxAction, deleteMailboxAction, regenerateLinkKeyAction, saveApiWindowAction, revokeApiKeyAction, sendTestNotificationAction, saveInternalFlagAction, saveAutoReplyRuleAction, deleteAutoReplyRuleAction, toggleAutoReplyRuleAction } from "@/lib/actions";
@@ -157,6 +158,7 @@ export default async function SettingsPage({ searchParams }) {
     <div>
       <h1 className="text-lg font-bold">アドレス設定（{boxes.length}/{limit}）</h1>
       <p className="mt-1 text-sm text-slate-500">会社のメールアドレスを登録します。各アドレスは、そのアドレスとパスワードでログインして送受信できます。アドレスは{limit}個まで追加できます（追加は1口2,500円/月で+10個、同じアカウントの中で増えます）。</p>
+      {sp?.welcome && <SignUpEvent />}
       {sp?.welcome && <p className="mt-3 rounded bg-emerald-50 px-3 py-2 text-sm text-emerald-700">申込が完了しました。アドレスの受信（IMAP）・送信（SMTP）サーバーを登録すると、そのアドレスで送受信できるようになります。</p>}
       <div className="mt-4 rounded-xl bg-white p-5 shadow">
         <h2 className="font-bold">見積・請求書システムとの連動</h2>

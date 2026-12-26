@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { signupAction } from "@/lib/actions";
+import Gtm from "@/components/Gtm";
 
 export default async function SignupPage({ searchParams }) {
   const sp = await searchParams;
   const inputCls = "mt-1 w-full rounded border border-slate-300 px-3 py-2";
   return (
     <main className="mx-auto mt-16 w-full max-w-md px-4">
+      <Gtm />
       <div className="rounded-xl bg-white p-8 shadow">
         <h1 className="text-xl font-bold">HTMLメール 申込</h1>
         <p className="mt-1 text-sm text-slate-500">会社のメールアドレスを登録して、アドレスごとにログイン・送受信できます。</p>

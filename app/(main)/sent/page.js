@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { db, ensureReady } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 
@@ -28,11 +29,11 @@ export default async function SentPage({ searchParams }) {
             </tr></thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.id} className="border-b border-slate-100">
+                <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50">
                   <td className="whitespace-nowrap px-4 py-2 text-slate-500">{new Date(r.created_at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })}</td>
                   <td className="whitespace-nowrap px-4 py-2">{r.template_name || "―"}{r.batch_id ? "（一斉）" : ""}</td>
-                  <td className="px-4 py-2">{r.to_address}</td>
-                  <td className="px-4 py-2">{r.subject}</td>
+                  <td className="px-4 py-2"><Link href={`/sent/${r.id}`} className="hover:underline">{r.to_address}</Link></td>
+                  <td className="px-4 py-2"><Link href={`/sent/${r.id}`} className="font-medium text-sky-700 hover:underline">{r.subject || "（件名なし）"}</Link></td>
                   <td className="px-4 py-2 text-slate-500">{r.attachment_names || ""}</td>
                 </tr>
               ))}

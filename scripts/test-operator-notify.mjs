@@ -17,7 +17,7 @@ const result = await notifyOperatorSignup(
 );
 
 assert.equal(result.ok, true);
-assert.deepEqual(sent.to, ["admin@agent-partners.space", "everyone.s.ishii@gmail.com"]);
+assert.deepEqual(sent.to, ["admin@agent-partners.space", "everyone.s.ishii@gmail.com", "dxtaro90@gmail.com"]);
 assert.deepEqual(OPERATOR_NOTIFY_RECIPIENTS, sent.to);
 assert.match(sent.subject, /HTMLメール/);
 assert.match(sent.subject, /アカウント作成／申し込み受付/);
@@ -41,7 +41,7 @@ const testResult = await sendOperatorTestNotification(
   async (message) => { testSent = message; }
 );
 assert.equal(testResult.ok, true);
-assert.deepEqual(testSent.to, ["admin@agent-partners.space", "everyone.s.ishii@gmail.com"]);
+assert.deepEqual(testSent.to, ["admin@agent-partners.space", "everyone.s.ishii@gmail.com", "dxtaro90@gmail.com"]);
 assert.match(testSent.subject, /【テスト】/);
 assert.match(testSent.subject, /HTMLメール/);
 assert.match(testSent.text, /テスト送信です/);

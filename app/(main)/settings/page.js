@@ -276,7 +276,7 @@ export default async function SettingsPage({ searchParams }) {
         </div>
         <div id="operator-test" className="mt-4 rounded-xl bg-white p-5 shadow">
           <h2 className="font-bold">運営者通知メールのテスト</h2>
-          <p className="mt-1 text-sm text-slate-500">申し込み通知と同じ経路で、{OPERATOR_NOTIFY_RECIPIENTS.join(" と ")} の両方へテストメールを送ります。この欄は運営者アカウントの管理者にだけ表示されます。</p>
+          <p className="mt-1 text-sm text-slate-500">申し込み通知と同じ経路で、{OPERATOR_NOTIFY_RECIPIENTS.join(" と ")} へテストメールを送ります。この欄は運営者アカウントの管理者にだけ表示されます。</p>
           {sp?.test_sent && <p className="mt-3 rounded bg-emerald-50 px-3 py-2 text-sm text-emerald-700">テストメールを送信しました（{OPERATOR_NOTIFY_RECIPIENTS.join("、")}）。受信を確認してください。</p>}
           <form action={sendTestNotificationAction} className="mt-3">
             <button className="rounded bg-slate-800 px-4 py-1.5 text-sm font-medium text-white hover:bg-slate-700">テストメールを送る</button>
